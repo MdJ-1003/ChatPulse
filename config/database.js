@@ -1,6 +1,13 @@
 import Database from "better-sqlite3";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const db = new Database("chatpulse.db");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const dbPath = join(__dirname, "chatpulse.db");
+
+const db = new Database(dbPath);
 
 db.pragma("journal_mode = WAL");
 

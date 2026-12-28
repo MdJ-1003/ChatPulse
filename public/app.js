@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
       },
     });
 
-    registerSocketListener();
+    registerSocketListener(roomNameInput);
 
     socket.connect();
   });
@@ -58,7 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
-function registerSocketListener() {
+function registerSocketListener(roomNameInput) {
   socket.on("connect", () => {
     console.log("Connected:", socket.id);
   });
@@ -111,6 +111,23 @@ function registerSocketListener() {
   socket.on("room-created", (roomName) => {
     alert(`Room ${roomName} created successfully!`);
     roomNameInput.value = ""
+  })
+
+  socket.on("room-users", (users) => {
+    displayOnlineUsers(users);
+  })
+}
+
+function displayOnlineUsers(users) {
+  const onlineUserList = document.getElementById("onlineUsersList");
+  onlineUserList.innerHTML = ""
+
+  users.forEach((user) => {
+    const userElement = document.createElement("div");
+
+    userElement.textContent = `🟢 ${user}`;
+
+    onlineUserList.append(userElement)
   })
 }
 
