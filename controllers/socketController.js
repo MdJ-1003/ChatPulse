@@ -74,7 +74,7 @@ export function registerSocketHandler(io) {
       socket.join(room);
       currentRoom = room;
       onlineUsers.get(socket.id).room = currentRoom;
-      emitRoomUsers(io, currentRoom)
+      emitRoomUsers(io, currentRoom);
 
       console.log([...onlineUsers.entries()]);
       console.log(
@@ -161,11 +161,11 @@ export function registerSocketHandler(io) {
       users.delete(username);
       onlineUsers.delete(socket.id);
 
-      if(disconnectedRoom) {
-        emitRoomUsers(io, disconnectedRoom)
-        
+      if (disconnectedRoom) {
+        emitRoomUsers(io, disconnectedRoom);
+
         console.log("User disconnected:", username);
-        
+
         if (disconnectedRoom) {
           io.to(disconnectedRoom).emit(
             "room-notice",
@@ -173,6 +173,14 @@ export function registerSocketHandler(io) {
           );
         }
       }
+    });
+
+    socket.on("typing", () => {
+      socket.to(currentRoom).emit("user-typing", username);
+    });
+
+    socket.on("stop-typing", () => {
+      socket.to(currentRoom).emit("user-stop-typing", username);
     });
   });
 }

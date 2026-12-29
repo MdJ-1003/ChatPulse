@@ -1,12 +1,21 @@
 let socket;
 let username;
+let textInput;
+let sendButton;
+
+const typingUser = new Set();
 
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("messageForm");
   const nameInput = document.getElementById("name");
   const joinButton = document.getElementById("joinChat");
-  const roomNameInput = document.getElementById("roomNameInput")
-  const createRoomBtn = document.getElementById("createRoomBtn")
+  const roomNameInput = document.getElementById("roomNameInput");
+  const createRoomBtn = document.getElementById("createRoomBtn");
+  sendButton = document.querySelector(
+    '#messageForm button[type="submit"]',
+  );
+
+  sendButton.disabled = true;
 
   joinButton.addEventListener("click", () => {
     username = nameInput.value.trim();
@@ -39,24 +48,40 @@ document.addEventListener("DOMContentLoaded", () => {
 
   form.addEventListener("submit", handleSubmit);
 
-  createRoomBtn.addEventListener("click", ()=> {
-    if(!socket?.connected) {
-      alert("Please join the chat first.")
+  createRoomBtn.addEventListener("click", () => {
+    if (!socket?.connected) {
+      alert("Please join the chat first.");
       return;
     }
 
     const roomName = roomNameInput.value.trim();
 
-    if(!roomName) {
-      alert("Please enter a room name.")
+    if (!roomName) {
+      alert("Please enter a room name.");
       return;
     }
 
-    socket.emit("create-room", roomName)
-  })
+    socket.emit("create-room", roomName);
+  });
+
+  textInput = document.getElementById("text");
+  let typingTimer;
+
+  textInput.addEventListener("input", () => {
+    updateSendButton();
+    if (!socket?.connected) return;
+
+    if (typingTimer) {
+      clearTimeout(typingTimer);
+    }
+
+    socket.emit("typing");
+
+    typingTimer = setTimeout(() => {
+      socket.emit("stop-typing");
+    }, 1500);
+  });
 });
-
-
 
 function registerSocketListener(roomNameInput) {
   socket.on("connect", () => {
@@ -77,8 +102,8 @@ function registerSocketListener(roomNameInput) {
   });
 
   socket.on("message-error", (message) => {
-  alert(message);
-});
+    alert(message);
+  });
 
   socket.on("disconnect", (reason) => {
     console.log("Disconnected:", reason);
@@ -110,25 +135,56 @@ function registerSocketListener(roomNameInput) {
 
   socket.on("room-created", (roomName) => {
     alert(`Room ${roomName} created successfully!`);
-    roomNameInput.value = ""
-  })
+    roomNameInput.value = "";
+  });
 
   socket.on("room-users", (users) => {
     displayOnlineUsers(users);
-  })
+  });
+
+  const userTyping = document.getElementById("userTyping");
+  socket.on("user-typing", (typingUsername) => {
+    typingUser.add(typingUsername);
+
+    const message = displayTypingUsers();
+    userTyping.textContent = message ?? "";
+  });
+
+  socket.on("user-stop-typing", (typingUsername) => {
+    typingUser.delete(typingUsername);
+
+    const message = displayTypingUsers();
+    userTyping.textContent = message ?? "";
+  });
+}
+
+function displayTypingUsers() {
+  const users = [...typingUser];
+
+  if (users.length === 0) {
+    return null;
+  }
+
+  if (users.length === 1) {
+    return `${users[0]} is typing...`;
+  } else if (users.length === 2) {
+    return `${users[0]} and ${users[1]} are typing...`;
+  } else if (users.length > 2) {
+    return `${users[0]}, ${users[1]} and ${users.length - 2} others are typing...`;
+  }
 }
 
 function displayOnlineUsers(users) {
   const onlineUserList = document.getElementById("onlineUsersList");
-  onlineUserList.innerHTML = ""
+  onlineUserList.innerHTML = "";
 
   users.forEach((user) => {
     const userElement = document.createElement("div");
 
     userElement.textContent = `🟢 ${user}`;
 
-    onlineUserList.append(userElement)
-  })
+    onlineUserList.append(userElement);
+  });
 }
 
 function handleSubmit(event) {
@@ -152,6 +208,7 @@ function handleSubmit(event) {
   socket.emit("send-message", message);
 
   event.target.reset();
+  updateSendButton();
 
   document.getElementById("name").value = username;
 }
@@ -173,6 +230,10 @@ function displayMessage(message) {
 
   newMessage.append(messageContent, timestamp);
   messageElement.append(newMessage);
+
+  requestAnimationFrame(() => {
+    messageElement.scrollTop = messageElement.scrollHeight;
+  });
 }
 
 function displayNotice(message) {
@@ -200,4 +261,8 @@ function displayRooms(rooms) {
 
     roomList.append(roomButton);
   });
+}
+
+function updateSendButton() {
+  sendButton.disabled = textInput.value.trim() === "";
 }
