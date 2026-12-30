@@ -3,7 +3,11 @@ import {
   availableRooms,
   createRoom,
 } from "../services/roomService.js";
-import { getMessagesByRoom, saveMessage } from "../services/messageService.js";
+import {
+  getMessagesWithReactions,
+  saveMessage,
+  saveReaction,
+} from "../services/messageService.js";
 
 const users = new Map();
 const onlineUsers = new Map();
@@ -81,7 +85,7 @@ export function registerSocketHandler(io) {
         `${username} switched from ${previousRoom} to ${currentRoom}`,
       );
       try {
-        const messages = getMessagesByRoom(room);
+        const messages = getMessagesWithReactions(room, username);
 
         socket.emit("room-history", {
           room,
@@ -181,6 +185,41 @@ export function registerSocketHandler(io) {
 
     socket.on("stop-typing", () => {
       socket.to(currentRoom).emit("user-stop-typing", username);
+    });
+
+    socket.on("reaction-button", (payload) => {
+      if (!payload || typeof payload !== "object") return;
+
+      const { messageId, emoji } = payload;
+
+      const allowedEmojis = ["👍", "❤️", "😂", "😮"];
+
+      if (
+        !Number.isSafeInteger(messageId) ||
+        messageId <= 0 ||
+        !allowedEmojis.includes(emoji)
+      ) {
+        return;
+      }
+
+      if (!currentRoom) return;
+
+      try {
+        const reactions = saveReaction(messageId, currentRoom, username, emoji);
+
+        if (!reactions) {
+          socket.emit("reaction-error", "Message not found in this room.");
+          return;
+        }
+
+        io.to(currentRoom).emit("reaction-updated", {
+          messageId,
+          reactions,
+        });
+      } catch (error) {
+        console.error("Error saving reaction:", error);
+        socket.emit("reaction-error", "Unable to save reaction.");
+      }
     });
   });
 }

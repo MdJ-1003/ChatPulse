@@ -2,6 +2,7 @@ let socket;
 let username;
 let textInput;
 let sendButton;
+const emojis = ["👍", "❤️", "😂", "😮"];
 
 const typingUser = new Set();
 
@@ -11,9 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const joinButton = document.getElementById("joinChat");
   const roomNameInput = document.getElementById("roomNameInput");
   const createRoomBtn = document.getElementById("createRoomBtn");
-  sendButton = document.querySelector(
-    '#messageForm button[type="submit"]',
-  );
+  sendButton = document.querySelector('#messageForm button[type="submit"]');
 
   sendButton.disabled = true;
 
@@ -124,6 +123,13 @@ function registerSocketListener(roomNameInput) {
 
     document.getElementById("currentRoom").textContent = room;
 
+    console.log(
+      "Loaded reactions:",
+      messages.map((message) => ({
+        id: message.id,
+        reactions: message.reactions,
+      })),
+    );
     messages.forEach((message) => {
       displayMessage(message);
     });
@@ -155,6 +161,22 @@ function registerSocketListener(roomNameInput) {
 
     const message = displayTypingUsers();
     userTyping.textContent = message ?? "";
+  });
+
+  socket.on("reaction-updated", ({ messageId, reactions }) => {
+    const messageElement = document.querySelector(
+      `[data-message-id="${messageId}"]`,
+    );
+
+    if (!messageElement) return;
+
+    const reactionBar = messageElement.querySelector(".reaction-bar");
+
+    renderReactionBar(reactionBar, messageId, reactions ?? []);
+  });
+
+  socket.on("reaction-error", (message) => {
+    alert(message);
   });
 }
 
@@ -228,7 +250,14 @@ function displayMessage(message) {
   const messageContent = document.createElement("div");
   messageContent.append(name, text);
 
-  newMessage.append(messageContent, timestamp);
+  const reactionBar = document.createElement("div");
+  reactionBar.className = "reaction-bar";
+
+  newMessage.dataset.messageId = message.id;
+
+  renderReactionBar(reactionBar, message.id, message.reactions ?? []);
+
+  newMessage.append(messageContent, timestamp, reactionBar);
   messageElement.append(newMessage);
 
   requestAnimationFrame(() => {
@@ -265,4 +294,32 @@ function displayRooms(rooms) {
 
 function updateSendButton() {
   sendButton.disabled = textInput.value.trim() === "";
+}
+
+function renderReactionBar(reactionBar, messageId, reactions) {
+  reactionBar.innerHTML = "";
+
+  emojis.forEach((emoji) => {
+    const reaction = reactions.find((item) => item.emoji === emoji);
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = `${emoji} ${reaction?.count ?? 0}`;
+
+    if (reaction?.reactedByUser) {
+      button.classList.add("reacted");
+    }
+
+    button.addEventListener("click", () => {
+      if (!socket?.connected) return;
+
+      socket.emit("reaction-button", {
+        messageId: Number(messageId),
+        emoji,
+      });
+    });
+
+    reactionBar.append(button);
+  });
 }
